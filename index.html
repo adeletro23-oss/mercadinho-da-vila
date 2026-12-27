@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#047857">
+    <meta name="description" content="Sistema de gestão, frente de caixa e controle de estoque do Mercadinho da Vila.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml">
+    <title>Mercadinho da Vila - Sistema de Gestão & PDV</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        vila: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Scrollbar customizada */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Impressão exclusiva do Cupom Fiscal */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-receipt, #printable-receipt * {
+                visibility: visible;
+            }
+            #printable-receipt {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        .receipt-paper {
+            background-color: #fffef7;
+            font-family: 'Courier New', Courier, monospace;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col lg:flex-row">
+
+    <!-- ================= SIDEBAR (DESKTOP) / HEADER (MOBILE) ================= -->
+    <aside class="bg-vila-900 text-white w-full lg:w-64 lg:min-h-screen flex flex-col justify-between shrink-0 shadow-xl z-30">
+        <div>
+            <!-- Topo / Logo -->
+            <div class="p-4 lg:p-6 flex items-center justify-between border-b border-vila-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-amber-400 text-vila-900 flex items-center justify-center shadow-md font-extrabold text-xl shrink-0">
+                        <i data-lucide="store" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-lg leading-tight tracking-tight text-white">Mercadinho<br><span class="text-amber-300">da Vila</span></h1>
+                    </div>
+                </div>
+                <!-- Status do Caixa Mobile -->
+                <button onclick="navigateTo('caixa')" id="mobile-cash-badge" class="lg:hidden px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <span class="w-2 h-2 rounded-full bg-current"></span>
+                    <span>Aberto</span>
+                </button>
+            </div>
+
+            <!-- Card Status do Caixa (Desktop) -->
+            <div class="hidden lg:block px-4 pt-5 pb-2">
+                <div onclick="navigateTo('caixa')" class="cursor-pointer rounded-xl bg-vila-800/80 hover:bg-vila-800 p-3.5 border border-vila-700 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs text-vila-200 font-medium">Status do Caixa</span>
+                        <span id="desktop-cash-dot" class="flex h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+                    </div>
+                    <div id="desktop-cash-status-text" class="text-sm font-bold text-emerald-300">CAIXA ABERTO</div>
+                    <div id="desktop-cash-drawer-val" class="text-xs text-vila-100 mt-1">Gaveta: R$ 0,00</div>
+                </div>
+            </div>
+
+            <!-- Menu de Navegação (Desktop) -->
+            <nav class="hidden lg:flex flex-col gap-1.5 p-4">
+                <button onclick="navigateTo('painel')" id="nav-painel" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition text-left">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span>Painel Geral</span>
+                </button>
+                <button onclick="navigateTo('pdv')" id="nav-pdv" class="nav-btn flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm transition text-left">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                        <span>Frente de Caixa (PDV)</span>
+                    </div>
+                    <span id="sidebar-cart-badge" class="hidden bg-amber-400 text-vila-900 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="navigateTo('estoque')" id="nav-estoque" class="nav-btn flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm transition text-left">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="package" class="w-5 h-5"></i>
+                        <span>Controle de Estoque</span>
+                    </div>
+                    <span id="sidebar-stock-alert" class="hidden bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="navigateTo('caixa')" id="nav-caixa" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition text-left">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                    <span>Gestão de Caixa</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Rodapé Sidebar (Backup & Reset) -->
+        <div class="hidden lg:block p-4 border-t border-vila-800 space-y-2 text-xs text-vila-200">
+            <div class="flex items-center justify-between">
+                <span id="current-date-sidebar" class="font-medium text-vila-100"></span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="exportBackup()" title="Baixar cópia dos dados" class="flex items-center justify-center gap-1.5 bg-vila-800 hover:bg-vila-700 text-vila-100 py-2 px-2 rounded-lg transition font-medium">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup
+                </button>
+                <button onclick="openResetConfirmModal()" title="Restaurar dados iniciais" class="flex items-center justify-center gap-1.5 bg-vila-800 hover:bg-red-800/80 text-vila-100 py-2 px-2 rounded-lg transition font-medium">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Demo
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================= NAVEGAÇÃO INFERIOR (MOBILE/TABLET) ================= -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 grid grid-cols-4 z-40 shadow-lg">
+        <button onclick="navigateTo('painel')" id="mnav-painel" class="mnav-btn flex flex-col items-center justify-center py-2.5 text-xs font-semibold text-slate-500">
+            <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i>
+            <span>Painel</span>
+        </button>
+        <button onclick="navigateTo('pdv')" id="mnav-pdv" class="mnav-btn relative flex flex-col items-center justify-center py-2.5 text-xs font-semibold text-slate-500">
+            <i data-lucide="shopping-cart" class="w-5 h-5 mb-0.5"></i>
+            <span>PDV</span>
+            <span id="mobile-cart-badge" class="hidden absolute top-1.5 right-5 bg-amber-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+        </button>
+        <button onclick="navigateTo('estoque')" id="mnav-estoque" class="mnav-btn relative flex flex-col items-center justify-center py-2.5 text-xs font-semibold text-slate-500">
+            <i data-lucide="package" class="w-5 h-5 mb-0.5"></i>
+            <span>Estoque</span>
+            <span id="mobile-stock-alert" class="hidden absolute top-1.5 right-4 bg-amber-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">!</span>
+        </button>
+        <button onclick="navigateTo('caixa')" id="mnav-caixa" class="mnav-btn flex flex-col items-center justify-center py-2.5 text-xs font-semibold text-slate-500">
+            <i data-lucide="wallet" class="w-5 h-5 mb-0.5"></i>
+            <span>Caixa</span>
+        </button>
+    </nav>
+
+    <!-- ================= CONTEÚDO PRINCIPAL ================= -->
+    <main class="flex-1 overflow-y-auto pb-24 lg:pb-8">
+        <!-- Toast Container -->
+        <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+        <!-- ==================== ABA 1: PAINEL GERAL ==================== -->
+        <section id="view-painel" class="view-section p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+            <!-- Cabeçalho -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-slate-800">Painel do Mercadinho</h2>
+                    <p class="text-sm text-slate-500">Visão geral das vendas, caixa e alertas de reposição de hoje.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="navigateTo('pdv')" class="bg-vila-600 hover:bg-vila-700 text-white px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="shopping-basket" class="w-4 h-4"></i> Nova Venda (PDV)
+                    </button>
+                    <button onclick="openProductModal()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-vila-600"></i> Novo Produto
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cards de Indicadores -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Faturamento Hoje</span>
+                        <h3 id="dash-faturamento" class="text-2xl font-extrabold text-slate-800 mt-1">R$ 0,00</h3>
+                        <p id="dash-lucro-sub" class="text-xs text-emerald-600 font-medium mt-1">Lucro est.: R$ 0,00</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <i data-lucide="trending-up" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Vendas Realizadas</span>
+                        <h3 id="dash-qtd-vendas" class="text-2xl font-extrabold text-slate-800 mt-1">0</h3>
+                        <p class="text-xs text-slate-500 mt-1">Atendimentos concluídos</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                        <i data-lucide="receipt" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ticket Médio</span>
+                        <h3 id="dash-ticket-medio" class="text-2xl font-extrabold text-slate-800 mt-1">R$ 0,00</h3>
+                        <p class="text-xs text-slate-500 mt-1">Média por cliente</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                        <i data-lucide="users" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div onclick="navigateTo('estoque'); setStockFilter('low');" class="cursor-pointer bg-white hover:border-amber-300 rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between transition">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Alerta de Estoque</span>
+                        <h3 id="dash-alertas-estoque" class="text-2xl font-extrabold text-amber-600 mt-1">0 itens</h3>
+                        <p class="text-xs text-amber-600 font-medium mt-1">Clique para repor →</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Principal do Painel -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Alertas de Estoque Baixo -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="package-minus" class="w-5 h-5 text-amber-500"></i>
+                            <h3 class="font-bold text-slate-800">Precisa Repor no Estoque</h3>
+                        </div>
+                        <button onclick="navigateTo('estoque')" class="text-xs font-semibold text-vila-600 hover:underline">Ver tudo</button>
+                    </div>
+                    <div id="dash-low-stock-list" class="p-4 space-y-3 flex-1 max-h-80 overflow-y-auto">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+
+                <!-- Ranking Produtos Mais Vendidos -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="award" class="w-5 h-5 text-vila-600"></i>
+                            <h3 class="font-bold text-slate-800">Campeões de Venda</h3>
+                        </div>
+                        <span class="text-xs text-slate-400">Ranking geral</span>
+                    </div>
+                    <div id="dash-top-products" class="p-4 space-y-3 flex-1 max-h-80 overflow-y-auto">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+
+                <!-- Últimas Vendas Realizadas -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="clock" class="w-5 h-5 text-blue-600"></i>
+                            <h3 class="font-bold text-slate-800">Últimas Vendas</h3>
+                        </div>
+                        <button onclick="navigateTo('caixa')" class="text-xs font-semibold text-vila-600 hover:underline">Histórico</button>
+                    </div>
+                    <div id="dash-recent-sales" class="p-4 space-y-3 flex-1 max-h-80 overflow-y-auto">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra Utilitária Mobile/Desktop de Backup -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="database" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800">Dados & Segurança Local</h4>
+                        <p class="text-xs text-slate-500">Todos os dados ficam salvos automaticamente neste navegador. Faça backup regularmente.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <button onclick="exportBackup()" class="flex-1 sm:flex-initial justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i> Exportar JSON
+                    </button>
+                    <label class="flex-1 sm:flex-initial justify-center cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i> Importar JSON
+                        <input type="file" accept=".json" onchange="importBackup(event)" class="hidden">
+                    </label>
+                    <button onclick="openResetConfirmModal()" class="flex-1 sm:flex-initial justify-center bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Restaurar Demo
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA 2: FRENTE DE CAIXA / PDV ==================== -->
+        <section id="view-pdv" class="view-section hidden p-4 sm:p-6 max-w-[1440px] mx-auto">
+            <!-- Aviso de Caixa Fechado -->
+            <div id="pdv-closed-banner" class="hidden mb-4 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center shrink-0">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-amber-950 text-sm">O Caixa está fechado no momento!</h4>
+                        <p class="text-xs text-amber-800">Abra o caixa informando o fundo de troco inicial antes de registrar vendas.</p>
+                    </div>
+                </div>
+                <button onclick="openCashActionModal('open')" class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition shrink-0">
+                    Abrir Caixa Agora
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Coluna Esquerda: Catálogo de Produtos (7 ou 8 cols) -->
+                <div class="lg:col-span-7 xl:col-span-8 space-y-4">
+                    <!-- Barra de Busca / Leitor de Código de Barras -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <div class="relative flex-1">
+                                <i data-lucide="barcode" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input
+                                    type="text"
+                                    id="pdv-search"
+                                    oninput="renderPDVProducts()"
+                                    onkeydown="handlePDVBarcodeEnter(event)"
+                                    placeholder="Buscar por nome ou bipar código de barras (Enter adiciona direto)..."
+                                    class="w-full pl-11 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-vila-500 focus:bg-white transition"
+                                >
+                                <button onclick="clearPDVSearch()" id="pdv-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Filtro de Categorias -->
+                        <div id="pdv-categories" class="flex items-center gap-2 overflow-x-auto pb-1">
+                            <!-- Renderizado via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Grade de Produtos -->
+                    <div id="pdv-products-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+
+                <!-- Coluna Direita: Carrinho / Cupom Atual (5 ou 4 cols) -->
+                <div class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-md flex flex-col lg:sticky lg:top-6 overflow-hidden">
+                    <!-- Cabeçalho do Carrinho -->
+                    <div class="bg-vila-800 text-white p-4 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="shopping-cart" class="w-5 h-5 text-amber-300"></i>
+                            <div>
+                                <h3 class="font-bold text-base leading-tight">Cesta de Compras</h3>
+                                <p id="cart-items-count" class="text-xs text-vila-200">0 itens na venda</p>
+                            </div>
+                        </div>
+                        <button onclick="clearCart()" id="btn-clear-cart" class="hidden text-xs bg-vila-700 hover:bg-red-600 text-vila-100 hover:text-white px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Limpar
+                        </button>
+                    </div>
+
+                    <!-- Lista de Itens no Carrinho -->
+                    <div id="pdv-cart-list" class="p-3 space-y-2.5 max-h-[360px] lg:max-h-[390px] overflow-y-auto divide-y divide-slate-100">
+                        <!-- Renderizado via JS -->
+                    </div>
+
+                    <!-- Desconto & Totais -->
+                    <div class="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
+                        <!-- Linha de Desconto -->
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-slate-600 flex items-center gap-1">
+                                <i data-lucide="tag" class="w-3.5 h-3.5 text-vila-600"></i> Desconto
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <select id="cart-discount-type" onchange="updateCartSummary()" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-vila-500">
+                                    <option value="money">R$</option>
+                                    <option value="percent">%</option>
+                                </select>
+                                <input
+                                    type="number"
+                                    id="cart-discount-val"
+                                    min="0"
+                                    step="0.01"
+                                    value=""
+                                    placeholder="0,00"
+                                    oninput="updateCartSummary()"
+                                    class="w-24 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-right font-semibold focus:outline-none focus:ring-1 focus:ring-vila-500"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="space-y-1 pt-2 border-t border-slate-200/80 text-sm">
+                            <div class="flex justify-between text-slate-500 text-xs">
+                                <span>Subtotal</span>
+                                <span id="cart-subtotal">R$ 0,00</span>
+                            </div>
+                            <div id="cart-discount-row" class="hidden flex justify-between text-amber-600 text-xs font-medium">
+                                <span>Desconto aplicado</span>
+                                <span id="cart-discount-display">- R$ 0,00</span>
+                            </div>
+                            <div class="flex justify-between items-baseline pt-1">
+                                <span class="font-bold text-slate-800 text-base">Total a Pagar</span>
+                                <span id="cart-total" class="font-extrabold text-2xl text-vila-700">R$ 0,00</span>
+                            </div>
+                        </div>
+
+                        <button
+                            onclick="openCheckoutModal()"
+                            id="btn-finalize-sale"
+                            disabled
+                            class="w-full py-3.5 px-4 rounded-xl font-bold text-base shadow-md transition flex items-center justify-center gap-2 bg-vila-600 hover:bg-vila-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white"
+                        >
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>Finalizar Venda (Pagamento)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA 3: CONTROLE DE ESTOQUE ==================== -->
+        <section id="view-estoque" class="view-section hidden p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-slate-800">Controle de Estoque</h2>
+                    <p class="text-sm text-slate-500">Cadastre produtos, ajuste preços, margens e faça reposição rápida de mercadorias.</p>
+                </div>
+                <button onclick="openProductModal()" class="bg-vila-600 hover:bg-vila-700 text-white px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm transition self-start sm:self-auto">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Cadastrar Produto
+                </button>
+            </div>
+
+            <!-- Resumo Rápido do Estoque -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Itens Cadastrados</span>
+                    <p id="stock-total-skus" class="text-xl font-extrabold text-slate-800 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Estoque Baixo</span>
+                    <p id="stock-low-count" class="text-xl font-extrabold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Sem Estoque (Zero)</span>
+                    <p id="stock-out-count" class="text-xl font-extrabold text-red-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Valor em Estoque (Venda)</span>
+                    <p id="stock-total-value" class="text-xl font-extrabold text-vila-700 mt-1">R$ 0,00</p>
+                </div>
+            </div>
+
+            <!-- Filtros e Busca -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        type="text"
+                        id="stock-search"
+                        oninput="renderStockTable()"
+                        placeholder="Buscar por nome ou código EAN..."
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-vila-500 focus:bg-white"
+                    >
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="stock-category-filter" onchange="renderStockTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-vila-500">
+                        <option value="Todas">Todas as Categorias</option>
+                        <option value="Mercearia">Mercearia</option>
+                        <option value="Bebidas">Bebidas</option>
+                        <option value="Padaria">Padaria</option>
+                        <option value="Frios & Laticínios">Frios & Laticínios</option>
+                        <option value="Limpeza">Limpeza</option>
+                        <option value="Hortifruti">Hortifruti</option>
+                    </select>
+
+                    <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        <button onclick="setStockFilter('all')" id="stfilter-all" class="px-3 py-1.5 rounded-lg transition bg-white text-slate-800 shadow-sm">Todos</button>
+                        <button onclick="setStockFilter('low')" id="stfilter-low" class="px-3 py-1.5 rounded-lg transition text-slate-600">Estoque Baixo</button>
+                        <button onclick="setStockFilter('out')" id="stfilter-out" class="px-3 py-1.5 rounded-lg transition text-slate-600">Sem Estoque</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela Responsiva de Produtos -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                                <th class="py-3.5 px-4">Produto / EAN</th>
+                                <th class="py-3.5 px-4">Categoria</th>
+                                <th class="py-3.5 px-4 text-right">Custo</th>
+                                <th class="py-3.5 px-4 text-right">Venda / Margem</th>
+                                <th class="py-3.5 px-4 text-center">Estoque Atual</th>
+                                <th class="py-3.5 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stock-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Renderizado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA 4: GESTÃO DE CAIXA ==================== -->
+        <section id="view-caixa" class="view-section hidden p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+            <!-- Topo do Caixa -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div class="flex items-center gap-4">
+                    <div id="caixa-header-icon" class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="unlock" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Gestão de Caixa</h2>
+                            <span id="caixa-status-pill" class="px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">ABERTO</span>
+                        </div>
+                        <p id="caixa-opened-info" class="text-xs sm:text-sm text-slate-500 mt-0.5">Turno iniciado hoje • Fundo inicial: R$ 150,00</p>
+                    </div>
+                </div>
+
+                <!-- Botões de Operação do Caixa -->
+                <div id="caixa-actions-bar" class="flex flex-wrap items-center gap-2">
+                    <!-- Renderizado dinamicamente conforme caixa aberto/fechado -->
+                </div>
+            </div>
+
+            <!-- Cards Financeiros do Turno / Dia -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="bg-vila-800 text-white rounded-2xl p-5 shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-vila-200">Saldo em Gaveta (Dinheiro)</span>
+                        <i data-lucide="banknote" class="w-5 h-5 text-amber-300"></i>
+                    </div>
+                    <h3 id="cash-card-drawer" class="text-2xl font-extrabold mt-2">R$ 0,00</h3>
+                    <p id="cash-card-drawer-sub" class="text-xs text-vila-200 mt-1">Troco + Vendas Dinheiro + Supr. - Sangrias</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Vendas (Turno/Dia)</span>
+                        <i data-lucide="shopping-bag" class="w-5 h-5 text-vila-600"></i>
+                    </div>
+                    <h3 id="cash-card-total-sales" class="text-2xl font-extrabold text-slate-800 mt-2">R$ 0,00</h3>
+                    <p id="cash-card-sales-cash" class="text-xs text-slate-500 mt-1">Em dinheiro: R$ 0,00</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">PIX & Cartões</span>
+                        <i data-lucide="qr-code" class="w-5 h-5 text-blue-600"></i>
+                    </div>
+                    <h3 id="cash-card-digital" class="text-2xl font-extrabold text-slate-800 mt-2">R$ 0,00</h3>
+                    <p id="cash-card-digital-sub" class="text-xs text-slate-500 mt-1">PIX: R$ 0,00 • Cartões: R$ 0,00</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lucro Bruto Estimado</span>
+                        <i data-lucide="pie-chart" class="w-5 h-5 text-emerald-600"></i>
+                    </div>
+                    <h3 id="cash-card-profit" class="text-2xl font-extrabold text-emerald-700 mt-2">R$ 0,00</h3>
+                    <p id="cash-card-movements-sub" class="text-xs text-slate-500 mt-1">Supr.: R$ 0,00 • Sangrias: R$ 0,00</p>
+                </div>
+            </div>
+
+            <!-- Abas internas: Histórico de Vendas vs Movimentações de Caixa -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex bg-slate-100 p-1 rounded-xl text-xs sm:text-sm font-bold self-start">
+                        <button onclick="setCashSubtab('vendas')" id="csub-vendas" class="px-4 py-2 rounded-lg bg-white text-slate-800 shadow-sm transition">
+                            Vendas Realizadas
+                        </button>
+                        <button onclick="setCashSubtab('movimentos')" id="csub-movimentos" class="px-4 py-2 rounded-lg text-slate-600 transition">
+                            Extrato da Gaveta (Movimentações)
+                        </button>
+                    </div>
+                    <div class="text-xs text-slate-500">
+                        Clique no recibo para reimprimir ou estornar venda (devolve itens ao estoque).
+                    </div>
+                </div>
+
+                <!-- Lista de Vendas -->
+                <div id="cash-sales-container" class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                                <th class="py-3 px-4">Cupom / Hora</th>
+                                <th class="py-3 px-4">Itens</th>
+                                <th class="py-3 px-4">Pagamento</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                                <th class="py-3 px-4 text-center">Status</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cash-sales-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Renderizado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Lista de Movimentações -->
+                <div id="cash-movements-container" class="hidden overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                                <th class="py-3 px-4">Data / Hora</th>
+                                <th class="py-3 px-4">Tipo</th>
+                                <th class="py-3 px-4">Descrição / Motivo</th>
+                                <th class="py-3 px-4 text-right">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cash-movements-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Renderizado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- ========================== MODAIS DO SISTEMA ============================ -->
+    <!-- ========================================================================= -->
+
+    <!-- 1. MODAL DE PAGAMENTO / FINALIZAÇÃO DE VENDA -->
+    <div id="modal-checkout" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-fade-in">
+            <div class="bg-vila-800 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="credit-card" class="w-5 h-5 text-amber-300"></i>
+                    <h3 class="font-bold text-lg">Finalizar Venda</h3>
+                </div>
+                <button onclick="closeModal('modal-checkout')" class="text-vila-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[85vh] overflow-y-auto">
+                <!-- Valor Total Destaque -->
+                <div class="bg-vila-50 border border-vila-200 rounded-2xl p-4 text-center">
+                    <span class="text-xs uppercase font-bold text-vila-700 tracking-wider">Total a Receber</span>
+                    <div id="checkout-total-display" class="text-3xl font-extrabold text-vila-800 mt-1">R$ 0,00</div>
+                    <div id="checkout-discount-info" class="text-xs text-amber-700 font-medium mt-0.5 hidden"></div>
+                </div>
+
+                <!-- Seleção da Forma de Pagamento -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Escolha a Forma de Pagamento</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="selectPaymentMethod('Dinheiro')" id="paybtn-Dinheiro" class="pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 font-bold text-sm transition">
+                            <i data-lucide="banknote" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Dinheiro</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('PIX')" id="paybtn-PIX" class="pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 font-bold text-sm transition">
+                            <i data-lucide="qr-code" class="w-5 h-5 text-teal-600"></i>
+                            <span>PIX</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('Cartão de Débito')" id="paybtn-Cartão de Débito" class="pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 font-bold text-sm transition">
+                            <i data-lucide="credit-card" class="w-5 h-5 text-blue-600"></i>
+                            <span>Débito</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('Cartão de Crédito')" id="paybtn-Cartão de Crédito" class="pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 font-bold text-sm transition">
+                            <i data-lucide="credit-card" class="w-5 h-5 text-violet-600"></i>
+                            <span>Crédito</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Área Dinâmica: DINHEIRO (Cálculo de Troco) -->
+                <div id="payment-area-cash" class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <label class="text-sm font-bold text-slate-700">Valor Recebido (R$)</label>
+                        <input
+                            type="number"
+                            id="checkout-cash-received"
+                            step="0.01"
+                            min="0"
+                            oninput="calculateChange()"
+                            class="w-full sm:w-40 bg-white border-2 border-slate-300 focus:border-vila-600 rounded-xl px-3 py-2 text-right font-extrabold text-lg text-slate-800 focus:outline-none"
+                        >
+                    </div>
+                    <!-- Botões rápidos de cédulas -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setQuickCash('exact')" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">Valor Exato</button>
+                        <button type="button" onclick="setQuickCash(10)" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">R$ 10</button>
+                        <button type="button" onclick="setQuickCash(20)" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">R$ 20</button>
+                        <button type="button" onclick="setQuickCash(50)" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">R$ 50</button>
+                        <button type="button" onclick="setQuickCash(100)" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">R$ 100</button>
+                        <button type="button" onclick="setQuickCash(200)" class="text-xs bg-white hover:bg-vila-50 border border-slate-200 px-2.5 py-1.5 rounded-lg font-semibold text-slate-700">R$ 200</button>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                        <span class="text-sm font-bold text-slate-600">Troco a devolver:</span>
+                        <span id="checkout-change-display" class="text-xl font-extrabold text-emerald-700">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <!-- Área Dinâmica: PIX (QR Code Ilustrativo) -->
+                <div id="payment-area-pix" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 text-center space-y-3">
+                    <div class="mx-auto w-36 h-36 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-center">
+                        <!-- QR Code SVG Ilustrativo -->
+                        <svg viewBox="0 0 100 100" class="w-full h-full text-slate-800" fill="currentColor">
+                            <path d="M5,5 h30 v30 h-30 z M12,12 v16 h16 v-16 z M16,16 h8 v8 h-8 z"/>
+                            <path d="M65,5 h30 v30 h-30 z M72,12 v16 h16 v-16 z M76,16 h8 v8 h-8 z"/>
+                            <path d="M5,65 h30 v30 h-30 z M12,72 v16 h16 v-16 z M16,76 h8 v8 h-8 z"/>
+                            <rect x="42" y="8" width="7" height="7"/><rect x="52" y="15" width="7" height="12"/>
+                            <rect x="42" y="25" width="8" height="8"/><rect x="8" y="42" width="12" height="7"/>
+                            <rect x="25" y="45" width="10" height="10"/><rect x="42" y="42" width="16" height="16"/>
+                            <rect x="65" y="42" width="10" height="8"/><rect x="82" y="45" width="12" height="12"/>
+                            <rect x="42" y="65" width="8" height="14"/><rect x="55" y="68" width="14" height="8"/>
+                            <rect x="75" y="65" width="18" height="10"/><rect x="45" y="85" width="15" height="9"/>
+                            <rect x="68" y="80" width="10" height="14"/><rect x="84" y="82" width="10" height="12"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-slate-700">Chave PIX CNPJ: <span class="font-mono text-vila-700">12.345.678/0001-90</span></p>
+                        <p class="text-[11px] text-slate-500">Mercadinho da Vila Ltda • Confirme o recebimento antes de concluir</p>
+                    </div>
+                </div>
+
+                <!-- Área Dinâmica: CARTÃO -->
+                <div id="payment-area-card" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="smartphone-nfc" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-xs text-slate-600">
+                        <p class="font-bold text-slate-800 text-sm">Aguardando maquininha</p>
+                        <p>Insira ou aproxime o cartão do cliente na maquininha e clique em concluir após aprovação.</p>
+                    </div>
+                </div>
+
+                <!-- Botões Finais -->
+                <div class="flex items-center gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-checkout')" class="w-1/3 py-3 px-4 rounded-xl border border-slate-200 font-semibold text-sm text-slate-600 hover:bg-slate-50 transition">
+                        Voltar
+                    </button>
+                    <button type="button" id="btn-confirm-payment" onclick="completeSale()" class="w-2/3 py-3 px-4 rounded-xl bg-vila-600 hover:bg-vila-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                        <i data-lucide="check" class="w-5 h-5"></i>
+                        <span>Confirmar e Emitir Cupom</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MODAL DE CUPOM / RECIBO PARA IMPRESSÃO -->
+    <div id="modal-receipt" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-vila-800 text-white px-5 py-3.5 flex items-center justify-between no-print">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-5 h-5 text-amber-300"></i>
+                    <span class="font-bold text-sm">Comprovante de Venda</span>
+                </div>
+                <button onclick="closeModal('modal-receipt')" class="text-vila-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Papel do Cupom -->
+            <div class="p-5 overflow-y-auto flex-1 bg-slate-100">
+                <div id="printable-receipt" class="receipt-paper border border-slate-300 shadow-sm p-5 rounded-lg text-xs text-slate-900 space-y-3 mx-auto max-w-xs">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+
+            <div class="p-4 bg-white border-t border-slate-200 flex items-center gap-2.5 no-print">
+                <button onclick="window.print()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Cupom
+                </button>
+                <button onclick="closeModal('modal-receipt')" class="flex-1 bg-vila-600 hover:bg-vila-700 text-white font-bold text-sm py-2.5 px-4 rounded-xl transition">
+                    Nova Venda
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. MODAL DE CADASTRO / EDIÇÃO DE PRODUTO -->
+    <div id="modal-product" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="bg-vila-800 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="modal-product-title" class="font-bold text-lg">Cadastrar Novo Produto</h3>
+                <button onclick="closeModal('modal-product')" class="text-vila-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-product" onsubmit="saveProduct(event)" class="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                <input type="hidden" id="prod-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Código / EAN *</label>
+                        <input type="text" id="prod-ean" required placeholder="7891000..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nome do Produto *</label>
+                        <input type="text" id="prod-name" required placeholder="Ex: Arroz Tipo 1 5kg" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Categoria *</label>
+                        <select id="prod-category" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-vila-500">
+                            <option value="Mercearia">Mercearia</option>
+                            <option value="Bebidas">Bebidas</option>
+                            <option value="Padaria">Padaria</option>
+                            <option value="Frios & Laticínios">Frios & Laticínios</option>
+                            <option value="Limpeza">Limpeza</option>
+                            <option value="Hortifruti">Hortifruti</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Unidade de Venda *</label>
+                        <select id="prod-unit" required onchange="adjustProductStepByUnit()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-vila-500">
+                            <option value="UN">UN (Unidade / Pacote)</option>
+                            <option value="KG">KG (Quilograma / Pesável)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Preço de Custo (R$) *</label>
+                        <input type="number" id="prod-cost" required min="0" step="0.01" oninput="updateMarginPreview()" placeholder="0,00" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Preço de Venda (R$) *</label>
+                        <input type="number" id="prod-price" required min="0.01" step="0.01" oninput="updateMarginPreview()" placeholder="0,00" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-vila-800 focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                    <div class="flex flex-col justify-center">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase">Margem Estimada</span>
+                        <span id="prod-margin-preview" class="text-base font-extrabold text-emerald-600 mt-0.5">0,0% (R$ 0,00)</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Quantidade Atual em Estoque *</label>
+                        <input type="number" id="prod-stock" required min="0" step="0.001" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Estoque Mínimo (Alerta) *</label>
+                        <input type="number" id="prod-min" required min="0" step="0.001" placeholder="5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-product')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-vila-600 hover:bg-vila-700 text-white text-sm font-bold shadow-sm">
+                        Salvar Produto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. MODAL DE REPOSIÇÃO RÁPIDA DE ESTOQUE -->
+    <div id="modal-restock" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="bg-vila-800 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="package-plus" class="w-5 h-5 text-amber-300"></i>
+                    <h3 class="font-bold text-base">Entrada / Reposição de Estoque</h3>
+                </div>
+                <button onclick="closeModal('modal-restock')" class="text-vila-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="confirmRestock(event)" class="p-6 space-y-4">
+                <input type="hidden" id="restock-prod-id">
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <p id="restock-prod-name" class="font-bold text-slate-800 text-sm"></p>
+                    <p id="restock-prod-current" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Quantidade a Adicionar (+) *</label>
+                    <input type="number" id="restock-qty" required min="0.01" step="any" placeholder="Ex: 12" class="w-full border-2 border-slate-300 focus:border-vila-600 rounded-xl px-3.5 py-2.5 text-lg font-extrabold text-slate-800 focus:outline-none">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="addRestockPreset(5)" class="text-xs bg-slate-100 hover:bg-vila-50 font-bold px-3 py-1.5 rounded-lg text-slate-700">+5</button>
+                    <button type="button" onclick="addRestockPreset(10)" class="text-xs bg-slate-100 hover:bg-vila-50 font-bold px-3 py-1.5 rounded-lg text-slate-700">+10</button>
+                    <button type="button" onclick="addRestockPreset(24)" class="text-xs bg-slate-100 hover:bg-vila-50 font-bold px-3 py-1.5 rounded-lg text-slate-700">+24 (Fardo)</button>
+                    <button type="button" onclick="addRestockPreset(50)" class="text-xs bg-slate-100 hover:bg-vila-50 font-bold px-3 py-1.5 rounded-lg text-slate-700">+50</button>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-restock')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-vila-600 hover:bg-vila-700 text-white text-sm font-bold shadow-sm">Confirmar Entrada</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. MODAL DE OPERAÇÕES DE CAIXA (ABRIR, SANGRIA, SUPRIMENTO, FECHAR) -->
+    <div id="modal-cash-action" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div id="cash-modal-header" class="bg-vila-800 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="cash-modal-title" class="font-bold text-lg">Operação de Caixa</h3>
+                <button onclick="closeModal('modal-cash-action')" class="text-vila-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitCashAction(event)" class="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                <input type="hidden" id="cash-action-type">
+
+                <!-- Resumo de Conferência (Exibido apenas no Fechamento) -->
+                <div id="cash-close-summary" class="hidden space-y-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                    <!-- Preenchido via JS -->
+                </div>
+
+                <!-- Campo de Valor (Oculto no fechamento simples ou usado para conferência) -->
+                <div id="cash-amount-wrapper">
+                    <label id="cash-amount-label" class="block text-xs font-bold text-slate-600 mb-1">Valor (R$) *</label>
+                    <input type="number" id="cash-action-amount" step="0.01" min="0" placeholder="0,00" class="w-full border-2 border-slate-300 focus:border-vila-600 rounded-xl px-3.5 py-2.5 text-lg font-extrabold text-slate-800 focus:outline-none">
+                </div>
+
+                <div id="cash-reason-wrapper">
+                    <label id="cash-reason-label" class="block text-xs font-bold text-slate-600 mb-1">Descrição / Motivo *</label>
+                    <input type="text" id="cash-action-reason" placeholder="Ex: Pagamento fornecedor de pães" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-vila-500">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-cash-action')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Cancelar</button>
+                    <button type="submit" id="cash-modal-submit-btn" class="px-5 py-2.5 rounded-xl bg-vila-600 hover:bg-vila-700 text-white text-sm font-bold shadow-sm">Confirmar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. MODAL GENÉRICO DE CONFIRMAÇÃO (Substitui confirm/alert nativos) -->
+    <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 id="confirm-title" class="font-bold text-slate-800 text-base">Confirmar ação</h3>
+                    <p id="confirm-message" class="text-xs text-slate-500 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- ======================= LÓGICA JAVASCRIPT COMPLETA ====================== -->
+    <!-- ========================================================================= -->
+    <script>
+        const STORAGE_KEY = 'mercadinho_da_vila_v1';
+
+        const CATEGORIES = [
+            'Todas',
+            'Mercearia',
+            'Bebidas',
+            'Padaria',
+            'Frios & Laticínios',
+            'Limpeza',
+            'Hortifruti'
+        ];
+
+        // Estado da Interface
+        let currentTab = 'painel';
+        let pdvSelectedCategory = 'Todas';
+        let stockStatusFilter = 'all'; // 'all' | 'low' | 'out'
+        let cashSubtab = 'vendas'; // 'vendas' | 'movimentos'
+        let selectedPaymentMethod = 'Dinheiro';
+        let cart = []; // [{ productId, qty }]
+
+        // Dados iniciais realistas de mercearia brasileira
+        function getInitialDemoData() {
+            const now = new Date();
+            const earlier1 = new Date(now.getTime() - 1000 * 60 * 95).toISOString();
+            const earlier2 = new Date(now.getTime() - 1000 * 60 * 42).toISOString();
+            const openTime = new Date(now.getTime() - 1000 * 60 * 180).toISOString();
+
+            return {
+                products: [
+                    { id: 'p1', ean: '7891000100103', name: 'Arroz Branco Tipo 1 5kg', category: 'Mercearia', unit: 'UN', cost: 21.50, price: 28.90, stock: 18, minStock: 6 },
+                    { id: 'p2', ean: '7891000100202', name: 'Feijão Carioca Tipo 1 1kg', category: 'Mercearia', unit: 'UN', cost: 5.80, price: 8.49, stock: 24, minStock: 8 },
+                    { id: 'p3', ean: '7891000100301', name: 'Café Torrado e Moído 500g', category: 'Mercearia', unit: 'UN', cost: 14.20, price: 19.90, stock: 4, minStock: 6 }, // Estoque baixo
+                    { id: 'p4', ean: '7891000100400', name: 'Leite Integral UHT 1L', category: 'Frios & Laticínios', unit: 'UN', cost: 4.10, price: 5.79, stock: 36, minStock: 12 },
+                    { id: 'p5', ean: '7891000100509', name: 'Óleo de Soja 900ml', category: 'Mercearia', unit: 'UN', cost: 5.30, price: 7.49, stock: 3, minStock: 8 }, // Estoque baixo
+                    { id: 'p6', ean: '7891000100608', name: 'Açúcar Refinado 1kg', category: 'Mercearia', unit: 'UN', cost: 3.40, price: 4.99, stock: 20, minStock: 8 },
+                    { id: 'p7', ean: '2000000000017', name: 'Pão Francês Fresquinho', category: 'Padaria', unit: 'KG', cost: 8.50, price: 15.90, stock: 12.5, minStock: 5 },
+                    { id: 'p8', ean: '7891991010856', name: 'Refrigerante Guaraná 2L', category: 'Bebidas', unit: 'UN', cost: 6.20, price: 9.50, stock: 15, minStock: 6 },
+                    { id: 'p9', ean: '7891000100905', name: 'Ovos Brancos Grandes Dúzia', category: 'Mercearia', unit: 'UN', cost: 8.20, price: 11.90, stock: 2, minStock: 5 }, // Estoque baixo
+                    { id: 'p10', ean: '7891000101001', name: 'Manteiga com Sal 200g', category: 'Frios & Laticínios', unit: 'UN', cost: 9.40, price: 13.90, stock: 9, minStock: 4 },
+                    { id: 'p11', ean: '7891000101100', name: 'Sabão em Pó Ação Total 1kg', category: 'Limpeza', unit: 'UN', cost: 9.80, price: 14.50, stock: 11, minStock: 4 },
+                    { id: 'p12', ean: '7891000101209', name: 'Detergente Neutro 500ml', category: 'Limpeza', unit: 'UN', cost: 1.65, price: 2.79, stock: 28, minStock: 10 },
+                    { id: 'p13', ean: '2000000000024', name: 'Banana Prata Selecionada', category: 'Hortifruti', unit: 'KG', cost: 3.80, price: 6.90, stock: 14.2, minStock: 5 },
+                    { id: 'p14', ean: '7891000101407', name: 'Macarrão Espaguete 500g', category: 'Mercearia', unit: 'UN', cost: 2.70, price: 4.39, stock: 0, minStock: 6 } // Sem estoque para demonstrar bloqueio
+                ],
+                cashRegister: {
+                    isOpen: true,
+                    openedAt: openTime,
+                    initialFloat: 150.00
+                },
+                sales: [
+                    {
+                        id: 'V-1001',
+                        timestamp: earlier1,
+                        items: [
+                            { productId: 'p7', name: 'Pão Francês Fresquinho', unit: 'KG', qty: 0.65, price: 15.90, cost: 8.50 },
+                            { productId: 'p4', name: 'Leite Integral UHT 1L', unit: 'UN', qty: 2, price: 5.79, cost: 4.10 },
+                            { productId: 'p10', name: 'Manteiga com Sal 200g', unit: 'UN', qty: 1, price: 13.90, cost: 9.40 }
+                        ],
+                        subtotal: 35.82,
+                        discount: 0,
+                        total: 35.82,
+                        paymentMethod: 'PIX',
+                        receivedAmount: 35.82,
+                        change: 0,
+                        status: 'completed'
+                    },
+                    {
+                        id: 'V-1002',
+                        timestamp: earlier2,
+                        items: [
+                            { productId: 'p1', name: 'Arroz Branco Tipo 1 5kg', unit: 'UN', qty: 1, price: 28.90, cost: 21.50 },
+                            { productId: 'p2', name: 'Feijão Carioca Tipo 1 1kg', unit: 'UN', qty: 2, price: 8.49, cost: 5.80 },
+                            { productId: 'p8', name: 'Refrigerante Guaraná 2L', unit: 'UN', qty: 1, price: 9.50, cost: 6.20 }
+                        ],
+                        subtotal: 55.38,
+                        discount: 0.38,
+                        total: 55.00,
+                        paymentMethod: 'Dinheiro',
+                        receivedAmount: 100.00,
+                        change: 45.00,
+                        status: 'completed'
+                    }
+                ],
+                movements: [
+                    {
+                        id: 'M-1',
+                        timestamp: openTime,
+                        type: 'open',
+                        description: 'Abertura de caixa (Fundo de troco inicial)',
+                        amount: 150.00
+                    },
+                    {
+                        id: 'M-2',
+                        timestamp: earlier2,
+                        type: 'sale_cash',
+                        description: 'Venda V-1002 em Dinheiro',
+                        amount: 55.00
+                    }
+                ],
+                nextSaleNumber: 1003
+            };
+        }
+
+        let appData = loadData();
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.products)) return parsed;
+                }
+            } catch (e) {
+                console.error('Erro ao carregar localStorage:', e);
+            }
+            const demo = getInitialDemoData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+            return demo;
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast('Erro ao salvar dados no navegador.', 'error');
+            }
+        }
+
+        // ================= FORMATADORES BRASILEIROS =================
+        function formatBRL(val) {
+            return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatQty(qty, unit) {
+            const num = Number(qty || 0);
+            if (unit === 'KG') {
+                return num.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' kg';
+            }
+            return num.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' un';
+        }
+
+        function formatDateTime(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatTimeOnly(iso) {
+            if (!iso) return '-';
+            return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // ================= NOTIFICAÇÕES TOAST =================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-vila-800 text-white border-vila-600',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                error: 'bg-red-600 text-white border-red-700',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                warning: 'alert-triangle',
+                error: 'x-circle',
+                info: 'info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ================= MODAL DE CONFIRMAÇÃO =================
+        function openConfirmModal(title, message, onConfirm, confirmText = 'Confirmar') {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            okBtn.textContent = confirmText;
+            okBtn.onclick = () => {
+                closeModal('modal-confirm');
+                onConfirm();
+            };
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ================= NAVEGAÇÃO ENTRE ABAS =================
+        function navigateTo(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+
+            // Atualiza botões Desktop
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm transition text-left text-vila-100 hover:bg-vila-800';
+            });
+            const activeDesktop = document.getElementById(`nav-${tab}`);
+            if (activeDesktop) {
+                activeDesktop.className = 'nav-btn flex items-center justify-between px-4 py-3 rounded-xl font-bold text-sm transition text-left bg-amber-400 text-vila-900 shadow-sm';
+            }
+
+            // Atualiza botões Mobile
+            document.querySelectorAll('.mnav-btn').forEach(btn => {
+                btn.classList.remove('text-vila-700', 'bg-vila-50');
+                btn.classList.add('text-slate-500');
+            });
+            const activeMobile = document.getElementById(`mnav-${tab}`);
+            if (activeMobile) {
+                activeMobile.classList.remove('text-slate-500');
+                activeMobile.classList.add('text-vila-700', 'bg-vila-50');
+            }
+
+            refreshAllViews();
+
+            if (tab === 'pdv') {
+                setTimeout(() => {
+                    const searchInput = document.getElementById('pdv-search');
+                    if (searchInput && window.innerWidth >= 1024) searchInput.focus();
+                }, 80);
+            }
+        }
+
+        // ================= CÁLCULOS FINANCEIROS DO CAIXA =================
+        function getFinancialSummary() {
+            const activeSales = appData.sales.filter(s => s.status === 'completed');
+            
+            // Filtra vendas desde a abertura atual (se aberto) ou do dia
+            const todayStr = new Date().toDateString();
+            const todaySales = activeSales.filter(s => new Date(s.timestamp).toDateString() === todayStr);
+
+            let totalRevenueToday = 0;
+            let totalProfitToday = 0;
+
+            todaySales.forEach(s => {
+                totalRevenueToday += s.total;
+                const costSum = s.items.reduce((acc, it) => acc + (it.cost * it.qty), 0);
+                totalProfitToday += (s.total - costSum);
+            });
+
+            // Cálculo específico da gaveta no turno atual
+            const sessionStart = appData.cashRegister.openedAt ? new Date(appData.cashRegister.openedAt).getTime() : 0;
+            const sessionSales = appData.cashRegister.isOpen
+                ? activeSales.filter(s => new Date(s.timestamp).getTime() >= sessionStart)
+                : todaySales;
+
+            let byMethod = {
+                'Dinheiro': 0,
+                'PIX': 0,
+                'Cartão de Débito': 0,
+                'Cartão de Crédito': 0
+            };
+            let sessionProfit = 0;
+
+            sessionSales.forEach(s => {
+                byMethod[s.paymentMethod] = (byMethod[s.paymentMethod] || 0) + s.total;
+                const costSum = s.items.reduce((acc, it) => acc + (it.cost * it.qty), 0);
+                sessionProfit += (s.total - costSum);
+            });
+
+            const sessionMovements = appData.cashRegister.isOpen
+                ? appData.movements.filter(m => new Date(m.timestamp).getTime() >= sessionStart)
+                : appData.movements.filter(m => new Date(m.timestamp).toDateString() === todayStr);
+
+            let supplies = 0;
+            let withdrawals = 0;
+            sessionMovements.forEach(m => {
+                if (m.type === 'supply') supplies += m.amount;
+                if (m.type === 'withdrawal') withdrawals += m.amount;
+            });
+
+            const initialFloat = appData.cashRegister.isOpen ? Number(appData.cashRegister.initialFloat || 0) : 0;
+            const drawerBalance = appData.cashRegister.isOpen
+                ? (initialFloat + byMethod['Dinheiro'] + supplies - withdrawals)
+                : 0;
+
+            const sessionTotalSales = Object.values(byMethod).reduce((a, b) => a + b, 0);
+
+            return {
+                todaySalesCount: todaySales.length,
+                totalRevenueToday,
+                totalProfitToday,
+                ticketMedio: todaySales.length > 0 ? (totalRevenueToday / todaySales.length) : 0,
+                initialFloat,
+                byMethod,
+                supplies,
+                withdrawals,
+                drawerBalance,
+                sessionTotalSales,
+                sessionProfit
+            };
+        }
+
+        // ================= ATUALIZAÇÃO GLOBAL DE INTERFACE =================
+        function refreshAllViews() {
+            const fin = getFinancialSummary();
+            const lowStockItems = appData.products.filter(p => p.stock <= p.minStock);
+
+            // Data na sidebar
+            const dateEl = document.getElementById('current-date-sidebar');
+            if (dateEl) {
+                dateEl.textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            }
+
+            // Status do Caixa na Sidebar & Mobile Header
+            const isOpen = appData.cashRegister.isOpen;
+            const dot = document.getElementById('desktop-cash-dot');
+            const stText = document.getElementById('desktop-cash-status-text');
+            const drVal = document.getElementById('desktop-cash-drawer-val');
+            const mobBadge = document.getElementById('mobile-cash-badge');
+
+            if (isOpen) {
+                dot.className = 'flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
+                stText.textContent = 'CAIXA ABERTO';
+                stText.className = 'text-sm font-extrabold text-emerald-300';
+                drVal.textContent = `Na gaveta: ${formatBRL(fin.drawerBalance)}`;
+                mobBadge.className = 'lg:hidden px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 bg-emerald-500 text-white';
+                mobBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-white"></span><span>Caixa Aberto</span>`;
+            } else {
+                dot.className = 'flex h-2.5 w-2.5 rounded-full bg-amber-400';
+                stText.textContent = 'CAIXA FECHADO';
+                stText.className = 'text-sm font-extrabold text-amber-300';
+                drVal.textContent = 'Clique para abrir turno';
+                mobBadge.className = 'lg:hidden px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 bg-amber-400 text-vila-900';
+                mobBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-vila-900"></span><span>Caixa Fechado</span>`;
+            }
+
+            // Badges de Alerta de Estoque
+            const sbAlert = document.getElementById('sidebar-stock-alert');
+            const mbAlert = document.getElementById('mobile-stock-alert');
+            if (lowStockItems.length > 0) {
+                sbAlert.textContent = lowStockItems.length;
+                sbAlert.classList.remove('hidden');
+                mbAlert.textContent = lowStockItems.length;
+                mbAlert.classList.remove('hidden');
+            } else {
+                sbAlert.classList.add('hidden');
+                mbAlert.classList.add('hidden');
+            }
+
+            renderDashboard(fin, lowStockItems);
+            renderPDVCategories();
+            renderPDVProducts();
+            renderCart();
+            renderStockTable();
+            renderCashView(fin);
+            lucide.createIcons();
+        }
+
+        // ================= 1. RENDERIZAR PAINEL GERAL (DASHBOARD) =================
+        function renderDashboard(fin, lowStockItems) {
+            document.getElementById('dash-faturamento').textContent = formatBRL(fin.totalRevenueToday);
+            document.getElementById('dash-lucro-sub').textContent = `Lucro bruto est.: ${formatBRL(fin.totalProfitToday)}`;
+            document.getElementById('dash-qtd-vendas').textContent = fin.todaySalesCount;
+            document.getElementById('dash-ticket-medio').textContent = formatBRL(fin.ticketMedio);
+            document.getElementById('dash-alertas-estoque').textContent = `${lowStockItems.length} ${lowStockItems.length === 1 ? 'item' : 'itens'}`;
+
+            // Lista Estoque Baixo
+            const lowContainer = document.getElementById('dash-low-stock-list');
+            if (lowStockItems.length === 0) {
+                lowContainer.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-xs">
+                        <i data-lucide="check-circle" class="w-8 h-8 mx-auto text-emerald-400 mb-2"></i>
+                        <p class="font-semibold text-slate-600">Estoque todo em dia!</p>
+                        <p>Nenhum produto abaixo do mínimo.</p>
+                    </div>`;
+            } else {
+                lowContainer.innerHTML = lowStockItems
+                    .sort((a, b) => a.stock - b.stock)
+                    .map(p => {
+                        const isZero = p.stock <= 0;
+                        return `
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${isZero ? 'bg-red-50/70 border-red-200' : 'bg-amber-50/70 border-amber-200'}">
+                            <div class="min-w-0">
+                                <p class="font-bold text-slate-800 text-xs truncate">${p.name}</p>
+                                <p class="text-[11px] ${isZero ? 'text-red-600 font-bold' : 'text-amber-700'}">
+                                    Atual: ${formatQty(p.stock, p.unit)} (Mín: ${formatQty(p.minStock, p.unit)})
+                                </p>
+                            </div>
+                            <button onclick="openRestockModal('${p.id}')" class="shrink-0 bg-white hover:bg-vila-600 hover:text-white text-vila-700 border border-vila-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shadow-2xs">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Repor
+                            </button>
+                        </div>`;
+                    }).join('');
+            }
+
+            // Ranking Mais Vendidos
+            const topContainer = document.getElementById('dash-top-products');
+            const productTotals = {};
+            appData.sales.filter(s => s.status === 'completed').forEach(sale => {
+                sale.items.forEach(it => {
+                    if (!productTotals[it.productId]) {
+                        productTotals[it.productId] = { name: it.name, unit: it.unit, qty: 0, revenue: 0 };
+                    }
+                    productTotals[it.productId].qty += it.qty;
+                    productTotals[it.productId].revenue += (it.qty * it.price);
+                });
+            });
+            const ranked = Object.values(productTotals).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+            if (ranked.length === 0) {
+                topContainer.innerHTML = `<p class="text-center py-8 text-xs text-slate-400">Nenhuma venda registrada ainda.</p>`;
+            } else {
+                topContainer.innerHTML = ranked.map((item, idx) => `
+                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-6 h-6 rounded-lg ${idx === 0 ? 'bg-amber-400 text-vila-900' : 'bg-slate-100 text-slate-600'} font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}º</span>
+                            <div class="min-w-0">
+                                <p class="font-bold text-slate-800 text-xs truncate">${item.name}</p>
+                                <p class="text-[11px] text-slate-500">${formatQty(item.qty, item.unit)} vendidos</p>
+                            </div>
+                        </div>
+                        <span class="font-extrabold text-xs text-vila-700 shrink-0">${formatBRL(item.revenue)}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Últimas Vendas
+            const recentContainer = document.getElementById('dash-recent-sales');
+            const recent = [...appData.sales].reverse().slice(0, 5);
+            if (recent.length === 0) {
+                recentContainer.innerHTML = `<p class="text-center py-8 text-xs text-slate-400">Nenhuma venda realizada.</p>`;
+            } else {
+                recentContainer.innerHTML = recent.map(s => `
+                    <div onclick="viewSaleReceipt('${s.id}')" class="cursor-pointer flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 hover:border-vila-200 hover:bg-vila-50/40 transition">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-xs text-slate-800">${s.id}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${s.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'}">
+                                    ${s.status === 'cancelled' ? 'Estornada' : s.paymentMethod}
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">${formatTimeOnly(s.timestamp)} • ${s.items.length} ${s.items.length === 1 ? 'item' : 'itens'}</p>
+                        </div>
+                        <span class="font-extrabold text-xs ${s.status === 'cancelled' ? 'line-through text-slate-400' : 'text-slate-800'}">${formatBRL(s.total)}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // ================= 2. FRENTE DE CAIXA / PDV =================
+        function renderPDVCategories() {
+            const container = document.getElementById('pdv-categories');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const active = pdvSelectedCategory === cat;
+                return `
+                    <button
+                        onclick="pdvSelectedCategory='${cat}'; renderPDVCategories(); renderPDVProducts();"
+                        class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                            active
+                                ? 'bg-vila-700 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                        }"
+                    >
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function clearPDVSearch() {
+            document.getElementById('pdv-search').value = '';
+            renderPDVProducts();
+        }
+
+        function handlePDVBarcodeEnter(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const term = e.target.value.trim();
+                if (!term) return;
+                // Busca exata por EAN primeiro
+                const exact = appData.products.find(p => p.ean === term);
+                if (exact) {
+                    addToCart(exact.id);
+                    e.target.value = '';
+                    renderPDVProducts();
+                    return;
+                }
+                // Caso haja apenas 1 resultado filtrado, adiciona
+                const filtered = getFilteredPDVProducts();
+                if (filtered.length === 1) {
+                    addToCart(filtered[0].id);
+                    e.target.value = '';
+                    renderPDVProducts();
+                }
+            }
+        }
+
+        function getFilteredPDVProducts() {
+            const search = (document.getElementById('pdv-search')?.value || '').trim().toLowerCase();
+            return appData.products.filter(p => {
+                const matchCat = pdvSelectedCategory === 'Todas' || p.category === pdvSelectedCategory;
+                const matchSearch = !search || p.name.toLowerCase().includes(search) || p.ean.includes(search);
+                return matchCat && matchSearch;
+            });
+        }
+
+        function getCategoryIcon(category) {
+            switch (category) {
+                case 'Mercearia': return 'package-2';
+                case 'Bebidas': return 'cup-soda';
+                case 'Padaria': return 'croissant';
+                case 'Frios & Laticínios': return 'milk';
+                case 'Limpeza': return 'sparkles';
+                case 'Hortifruti': return 'apple';
+                default: return 'tag';
+            }
+        }
+
+        function renderPDVProducts() {
+            const banner = document.getElementById('pdv-closed-banner');
+            if (appData.cashRegister.isOpen) banner.classList.add('hidden');
+            else banner.classList.remove('hidden');
+
+            const searchVal = document.getElementById('pdv-search')?.value || '';
+            const clearBtn = document.getElementById('pdv-clear-search');
+            if (clearBtn) {
+                if (searchVal.length > 0) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
+            }
+
+            const products = getFilteredPDVProducts();
+            const grid = document.getElementById('pdv-products-grid');
+
+            if (products.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200/80">
+                        <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                        <p class="font-bold text-slate-700 text-sm">Nenhum produto encontrado</p>
+                        <p class="text-xs text-slate-400 mt-1">Tente outro nome, código de barras ou categoria.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = products.map(p => {
+                const outOfStock = p.stock <= 0;
+                const lowStock = !outOfStock && p.stock <= p.minStock;
+                const inCart = cart.find(c => c.productId === p.id);
+
+                return `
+                    <button
+                        type="button"
+                        onclick="addToCart('${p.id}')"
+                        class="group relative text-left bg-white rounded-2xl p-3.5 border transition flex flex-col justify-between shadow-2xs ${
+                            outOfStock
+                                ? 'border-slate-200 opacity-60 cursor-not-allowed'
+                                : 'border-slate-200/90 hover:border-vila-500 hover:shadow-md active:scale-[0.99]'
+                        }"
+                    >
+                        ${inCart ? `<span class="absolute -top-2 -right-2 bg-vila-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full shadow">${p.unit === 'KG' ? inCart.qty.toFixed(2) + 'kg' : inCart.qty}</span>` : ''}
+                        <div>
+                            <div class="flex items-center justify-between gap-1 mb-2">
+                                <span class="w-8 h-8 rounded-xl bg-vila-50 text-vila-700 flex items-center justify-center">
+                                    <i data-lucide="${getCategoryIcon(p.category)}" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    outOfStock
+                                        ? 'bg-red-100 text-red-700'
+                                        : lowStock
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-slate-100 text-slate-600'
+                                }">
+                                    ${outOfStock ? 'Sem estoque' : formatQty(p.stock, p.unit)}
+                                </span>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-xs sm:text-sm leading-snug line-clamp-2 group-hover:text-vila-700 transition">${p.name}</h4>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">${p.ean}</p>
+                        </div>
+
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex items-baseline justify-between">
+                            <span class="text-sm sm:text-base font-extrabold text-vila-700">${formatBRL(p.price)}</span>
+                            <span class="text-[10px] font-semibold text-slate-400">/${p.unit}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function addToCart(productId) {
+            if (!appData.cashRegister.isOpen) {
+                showToast('Abra o caixa antes de iniciar uma venda!', 'warning');
+                openCashActionModal('open');
+                return;
+            }
+
+            const product = appData.products.find(p => p.id === productId);
+            if (!product) return;
+
+            if (product.stock <= 0) {
+                showToast(`"${product.name}" está sem estoque!`, 'error');
+                return;
+            }
+
+            const step = product.unit === 'KG' ? 0.5 : 1;
+            const existing = cart.find(c => c.productId === productId);
+
+            if (existing) {
+                const newQty = Number((existing.qty + step).toFixed(3));
+                if (newQty > product.stock) {
+                    showToast(`Estoque máximo disponível: ${formatQty(product.stock, product.unit)}`, 'warning');
+                    existing.qty = Number(product.stock);
+                } else {
+                    existing.qty = newQty;
+                }
+            } else {
+                const initialQty = product.stock < step ? Number(product.stock) : step;
+                cart.push({ productId, qty: initialQty });
+            }
+
+            renderCart();
+            renderPDVProducts();
+        }
+
+        function updateCartItemQty(productId, deltaOrValue, isDirectInput = false) {
+            const item = cart.find(c => c.productId === productId);
+            const product = appData.products.find(p => p.id === productId);
+            if (!item || !product) return;
+
+            let targetQty;
+            if (isDirectInput) {
+                targetQty = parseFloat(deltaOrValue);
+                if (isNaN(targetQty)) return;
+            } else {
+                targetQty = Number((item.qty + deltaOrValue).toFixed(3));
+            }
+
+            if (targetQty <= 0) {
+                removeFromCart(productId);
+                return;
+            }
+
+            if (targetQty > product.stock) {
+                showToast(`Estoque insuficiente! Disponível: ${formatQty(product.stock, product.unit)}`, 'warning');
+                targetQty = Number(product.stock);
+            }
+
+            item.qty = product.unit === 'UN' ? Math.round(targetQty) : Number(targetQty.toFixed(3));
+            if (item.qty <= 0) {
+                removeFromCart(productId);
+                return;
+            }
+
+            renderCart();
+            renderPDVProducts();
+        }
+
+        function removeFromCart(productId) {
+            cart = cart.filter(c => c.productId !== productId);
+            renderCart();
+            renderPDVProducts();
+        }
+
+        function clearCart() {
+            cart = [];
+            document.getElementById('cart-discount-val').value = '';
+            renderCart();
+            renderPDVProducts();
+        }
+
+        function getCartTotals() {
+            let subtotal = 0;
+            cart.forEach(c => {
+                const p = appData.products.find(prod => prod.id === c.productId);
+                if (p) subtotal += (p.price * c.qty);
+            });
+
+            const discType = document.getElementById('cart-discount-type')?.value || 'money';
+            const discRaw = parseFloat(document.getElementById('cart-discount-val')?.value || '0') || 0;
+
+            let discount = 0;
+            if (discRaw > 0) {
+                if (discType === 'percent') {
+                    discount = subtotal * (Math.min(discRaw, 100) / 100);
+                } else {
+                    discount = Math.min(discRaw, subtotal);
+                }
+            }
+
+            const total = Math.max(0, subtotal - discount);
+            return { subtotal, discount, total };
+        }
+
+        function updateCartSummary() {
+            const { subtotal, discount, total } = getCartTotals();
+            document.getElementById('cart-subtotal').textContent = formatBRL(subtotal);
+            document.getElementById('cart-total').textContent = formatBRL(total);
+
+            const discRow = document.getElementById('cart-discount-row');
+            if (discount > 0.004) {
+                discRow.classList.remove('hidden');
+                document.getElementById('cart-discount-display').textContent = `- ${formatBRL(discount)}`;
+            } else {
+                discRow.classList.add('hidden');
+            }
+
+            const finalizeBtn = document.getElementById('btn-finalize-sale');
+            finalizeBtn.disabled = cart.length === 0 || !appData.cashRegister.isOpen;
+        }
+
+        function renderCart() {
+            const list = document.getElementById('pdv-cart-list');
+            const clearBtn = document.getElementById('btn-clear-cart');
+            const countText = document.getElementById('cart-items-count');
+            const sbBadge = document.getElementById('sidebar-cart-badge');
+            const mbBadge = document.getElementById('mobile-cart-badge');
+
+            countText.textContent = `${cart.length} ${cart.length === 1 ? 'item' : 'itens'} na venda`;
+
+            if (cart.length > 0) {
+                clearBtn.classList.remove('hidden');
+                sbBadge.textContent = cart.length;
+                sbBadge.classList.remove('hidden');
+                mbBadge.textContent = cart.length;
+                mbBadge.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+                sbBadge.classList.add('hidden');
+                mbBadge.classList.add('hidden');
+            }
+
+            if (cart.length === 0) {
+                list.innerHTML = `
+                    <div class="py-12 text-center text-slate-400 space-y-2">
+                        <i data-lucide="shopping-basket" class="w-10 h-10 mx-auto text-slate-300"></i>
+                        <p class="text-sm font-semibold text-slate-500">Cesta vazia</p>
+                        <p class="text-xs max-w-[220px] mx-auto">Clique nos produtos ao lado ou leia o código de barras para adicionar.</p>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = cart.map(item => {
+                    const p = appData.products.find(prod => prod.id === item.productId);
+                    if (!p) return '';
+                    const step = p.unit === 'KG' ? 0.1 : 1;
+                    const lineTotal = p.price * item.qty;
+
+                    return `
+                        <div class="pt-2.5 first:pt-0 flex flex-col gap-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">${p.name}</p>
+                                    <p class="text-[11px] text-slate-400">${formatBRL(p.price)} / ${p.unit}</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="font-extrabold text-slate-800 text-sm">${formatBRL(lineTotal)}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                                    <button type="button" onclick="updateCartItemQty('${p.id}', -${step})" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center shadow-2xs">-</button>
+                                    <input
+                                        type="number"
+                                        step="${p.unit === 'KG' ? '0.001' : '1'}"
+                                        min="0.001"
+                                        value="${item.qty}"
+                                        onchange="updateCartItemQty('${p.id}', this.value, true)"
+                                        class="w-16 text-center bg-transparent font-bold text-xs text-slate-800 focus:outline-none"
+                                    >
+                                    <button type="button" onclick="updateCartItemQty('${p.id}', ${step})" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center shadow-2xs">+</button>
+                                </div>
+                                <button type="button" onclick="removeFromCart('${p.id}')" class="text-slate-400 hover:text-red-600 p-1.5 rounded-lg transition" title="Remover item">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            updateCartSummary();
+            lucide.createIcons();
+        }
+
+        // ================= CHECKOUT / PAGAMENTO =================
+        function openCheckoutModal() {
+            if (!appData.cashRegister.isOpen) {
+                showToast('O caixa está fechado! Abra o caixa primeiro.', 'warning');
+                return;
+            }
+            if (cart.length === 0) return;
+
+            const { discount, total } = getCartTotals();
+            document.getElementById('checkout-total-display').textContent = formatBRL(total);
+
+            const discInfo = document.getElementById('checkout-discount-info');
+            if (discount > 0) {
+                discInfo.textContent = `Desconto aplicado de ${formatBRL(discount)}`;
+                discInfo.classList.remove('hidden');
+            } else {
+                discInfo.classList.add('hidden');
+            }
+
+            document.getElementById('checkout-cash-received').value = total.toFixed(2);
+            selectPaymentMethod('Dinheiro');
+            document.getElementById('modal-checkout').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.querySelectorAll('.pay-method-btn').forEach(btn => {
+                btn.className = 'pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm transition hover:border-slate-300';
+            });
+            const activeBtn = document.getElementById(`paybtn-${method}`);
+            if (activeBtn) {
+                activeBtn.className = 'pay-method-btn flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-vila-600 bg-vila-50 text-vila-900 font-bold text-sm transition shadow-2xs';
+            }
+
+            document.getElementById('payment-area-cash').classList.toggle('hidden', method !== 'Dinheiro');
+            document.getElementById('payment-area-pix').classList.toggle('hidden', method !== 'PIX');
+            document.getElementById('payment-area-card').classList.toggle('hidden', !method.startsWith('Cartão'));
+
+            if (method === 'Dinheiro') {
+                calculateChange();
+            } else {
+                document.getElementById('btn-confirm-payment').disabled = false;
+            }
+        }
+
+        function setQuickCash(amount) {
+            const { total } = getCartTotals();
+            const input = document.getElementById('checkout-cash-received');
+            input.value = amount === 'exact' ? total.toFixed(2) : Number(amount).toFixed(2);
+            calculateChange();
+        }
+
+        function calculateChange() {
+            const { total } = getCartTotals();
+            const received = parseFloat(document.getElementById('checkout-cash-received').value || '0') || 0;
+            const changeEl = document.getElementById('checkout-change-display');
+            const confirmBtn = document.getElementById('btn-confirm-payment');
+
+            if (received + 0.001 < total) {
+                changeEl.textContent = `Faltam ${formatBRL(total - received)}`;
+                changeEl.className = 'text-base font-extrabold text-red-600';
+                confirmBtn.disabled = true;
+            } else {
+                const change = Math.max(0, received - total);
+                changeEl.textContent = formatBRL(change);
+                changeEl.className = 'text-xl font-extrabold text-emerald-700';
+                confirmBtn.disabled = false;
+            }
+        }
+
+        function completeSale() {
+            if (cart.length === 0) return;
+            const { subtotal, discount, total } = getCartTotals();
+
+            let receivedAmount = total;
+            let change = 0;
+
+            if (selectedPaymentMethod === 'Dinheiro') {
+                receivedAmount = parseFloat(document.getElementById('checkout-cash-received').value || '0') || 0;
+                if (receivedAmount + 0.001 < total) {
+                    showToast('Valor recebido é menor que o total da venda.', 'error');
+                    return;
+                }
+                change = Math.max(0, receivedAmount - total);
+            }
+
+            // Monta itens e dá baixa no estoque
+            const saleItems = [];
+            cart.forEach(c => {
+                const prod = appData.products.find(p => p.id === c.productId);
+                if (prod) {
+                    prod.stock = Math.max(0, Number((prod.stock - c.qty).toFixed(3)));
+                    saleItems.push({
+                        productId: prod.id,
+                        name: prod.name,
+                        unit: prod.unit,
+                        qty: c.qty,
+                        price: prod.price,
+                        cost: prod.cost
+                    });
+                }
+            });
+
+            const saleId = `V-${appData.nextSaleNumber++}`;
+            const timestamp = new Date().toISOString();
+
+            const newSale = {
+                id: saleId,
+                timestamp,
+                items: saleItems,
+                subtotal,
+                discount,
+                total,
+                paymentMethod: selectedPaymentMethod,
+                receivedAmount,
+                change,
+                status: 'completed'
+            };
+
+            appData.sales.push(newSale);
+
+            // Se pagamento em dinheiro, registra no extrato da gaveta
+            if (selectedPaymentMethod === 'Dinheiro') {
+                appData.movements.push({
+                    id: 'M-' + Date.now(),
+                    timestamp,
+                    type: 'sale_cash',
+                    description: `Venda ${saleId} recebida em Dinheiro`,
+                    amount: total
+                });
+            }
+
+            saveData();
+            clearCart();
+            closeModal('modal-checkout');
+            refreshAllViews();
+            showToast(`Venda ${saleId} concluída com sucesso!`, 'success');
+            viewSaleReceipt(saleId);
+        }
+
+        function viewSaleReceipt(saleId) {
+            const sale = appData.sales.find(s => s.id === saleId);
+            if (!sale) return;
+
+            const itemsHtml = sale.items.map((it, idx) => `
+                <div class="py-1">
+                    <div class="font-bold">${String(idx + 1).padStart(2, '0')}. ${it.name}</div>
+                    <div class="flex justify-between text-[11px]">
+                        <span>${it.unit === 'KG' ? it.qty.toFixed(3) + ' kg' : it.qty + ' un'} x ${formatBRL(it.price)}</span>
+                        <span class="font-bold">${formatBRL(it.qty * it.price)}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            const receiptEl = document.getElementById('printable-receipt');
+            receiptEl.innerHTML = `
+                <div class="text-center border-b border-dashed border-slate-400 pb-3">
+                    <div class="font-extrabold text-base tracking-tight">MERCADINHO DA VILA</div>
+                    <div class="text-[11px]">Rua das Palmeiras, 142 - Centro</div>
+                    <div class="text-[11px]">CNPJ: 12.345.678/0001-90</div>
+                    ${sale.status === 'cancelled' ? '<div class="mt-1 bg-red-100 text-red-800 font-bold py-0.5 rounded">*** VENDA ESTORNADA ***</div>' : ''}
+                </div>
+
+                <div class="text-[11px] border-b border-dashed border-slate-400 pb-2">
+                    <div class="flex justify-between"><span>CUPOM:</span><span class="font-bold">${sale.id}</span></div>
+                    <div class="flex justify-between"><span>DATA:</span><span>${formatDateTime(sale.timestamp)}</span></div>
+                </div>
+
+                <div class="divide-y divide-dotted divide-slate-300 border-b border-dashed border-slate-400 pb-2">
+                    ${itemsHtml}
+                </div>
+
+                <div class="space-y-1 text-xs border-b border-dashed border-slate-400 pb-2">
+                    <div class="flex justify-between"><span>SUBTOTAL:</span><span>${formatBRL(sale.subtotal)}</span></div>
+                    ${sale.discount > 0 ? `<div class="flex justify-between"><span>DESCONTO:</span><span>- ${formatBRL(sale.discount)}</span></div>` : ''}
+                    <div class="flex justify-between text-sm font-extrabold pt-1"><span>TOTAL:</span><span>${formatBRL(sale.total)}</span></div>
+                </div>
+
+                <div class="space-y-1 text-[11px]">
+                    <div class="flex justify-between"><span>PAGAMENTO:</span><span class="font-bold">${sale.paymentMethod}</span></div>
+                    ${sale.paymentMethod === 'Dinheiro' ? `
+                        <div class="flex justify-between"><span>VALOR RECEBIDO:</span><span>${formatBRL(sale.receivedAmount)}</span></div>
+                        <div class="flex justify-between font-bold"><span>TROCO:</span><span>${formatBRL(sale.change)}</span></div>
+                    ` : ''}
+                </div>
+
+                <div class="text-center pt-3 border-t border-dashed border-slate-400 text-[11px]">
+                    Obrigado pela preferência!<br>Volte sempre ao Mercadinho da Vila
+                </div>
+            `;
+
+            document.getElementById('modal-receipt').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // ================= 3. CONTROLE DE ESTOQUE =================
+        function setStockFilter(filter) {
+            stockStatusFilter = filter;
+            ['all', 'low', 'out'].forEach(f => {
+                const btn = document.getElementById(`stfilter-${f}`);
+                if (btn) {
+                    btn.className = f === filter
+                        ? 'px-3 py-1.5 rounded-lg transition bg-white text-slate-800 shadow-sm'
+                        : 'px-3 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-800';
+                }
+            });
+            renderStockTable();
+        }
+
+        function renderStockTable() {
+            const totalSkus = appData.products.length;
+            const lowCount = appData.products.filter(p => p.stock > 0 && p.stock <= p.minStock).length;
+            const outCount = appData.products.filter(p => p.stock <= 0).length;
+            const totalValue = appData.products.reduce((acc, p) => acc + (p.price * p.stock), 0);
+
+            document.getElementById('stock-total-skus').textContent = totalSkus;
+            document.getElementById('stock-low-count').textContent = lowCount;
+            document.getElementById('stock-out-count').textContent = outCount;
+            document.getElementById('stock-total-value').textContent = formatBRL(totalValue);
+
+            const search = (document.getElementById('stock-search')?.value || '').trim().toLowerCase();
+            const catFilter = document.getElementById('stock-category-filter')?.value || 'Todas';
+
+            const filtered = appData.products.filter(p => {
+                const matchSearch = !search || p.name.toLowerCase().includes(search) || p.ean.includes(search);
+                const matchCat = catFilter === 'Todas' || p.category === catFilter;
+                let matchStatus = true;
+                if (stockStatusFilter === 'low') matchStatus = p.stock <= p.minStock;
+                if (stockStatusFilter === 'out') matchStatus = p.stock <= 0;
+                return matchSearch && matchCat && matchStatus;
+            });
+
+            const tbody = document.getElementById('stock-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            Nenhum produto encontrado para os filtros selecionados.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => {
+                const margin = p.price > 0 ? (((p.price - p.cost) / p.price) * 100) : 0;
+                const isZero = p.stock <= 0;
+                const isLow = !isZero && p.stock <= p.minStock;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-800">${p.name}</div>
+                            <div class="text-xs text-slate-400 font-mono">${p.ean} • Unidade: ${p.unit}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">${p.category}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right text-slate-600 font-medium">${formatBRL(p.cost)}</td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="font-extrabold text-vila-700">${formatBRL(p.price)}</div>
+                            <div class="text-[11px] text-emerald-600 font-semibold">Margem: ${margin.toFixed(1)}%</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                isZero
+                                    ? 'bg-red-100 text-red-700'
+                                    : isLow
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-emerald-100 text-emerald-800'
+                            }">
+                                ${formatQty(p.stock, p.unit)}
+                            </span>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Mín: ${formatQty(p.minStock, p.unit)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openRestockModal('${p.id}')" title="Repor estoque" class="bg-vila-50 hover:bg-vila-600 text-vila-700 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Repor
+                                </button>
+                                <button onclick="openProductModal('${p.id}')" title="Editar produto" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteProduct('${p.id}')" title="Excluir produto" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openProductModal(productId = null) {
+            const title = document.getElementById('modal-product-title');
+            const form = document.getElementById('form-product');
+            form.reset();
+
+            if (productId) {
+                const p = appData.products.find(x => x.id === productId);
+                if (!p) return;
+                title.textContent = 'Editar Produto';
+                document.getElementById('prod-id').value = p.id;
+                document.getElementById('prod-ean').value = p.ean;
+                document.getElementById('prod-name').value = p.name;
+                document.getElementById('prod-category').value = p.category;
+                document.getElementById('prod-unit').value = p.unit;
+                document.getElementById('prod-cost').value = p.cost;
+                document.getElementById('prod-price').value = p.price;
+                document.getElementById('prod-stock').value = p.stock;
+                document.getElementById('prod-min').value = p.minStock;
+            } else {
+                title.textContent = 'Cadastrar Novo Produto';
+                document.getElementById('prod-id').value = '';
+                document.getElementById('prod-ean').value = '789' + Math.floor(1000000000 + Math.random() * 9000000000);
+                document.getElementById('prod-unit').value = 'UN';
+                document.getElementById('prod-stock').value = 10;
+                document.getElementById('prod-min').value = 5;
+            }
+
+            adjustProductStepByUnit();
+            updateMarginPreview();
+            document.getElementById('modal-product').classList.remove('hidden');
+        }
+
+        function adjustProductStepByUnit() {
+            const unit = document.getElementById('prod-unit').value;
+            const step = unit === 'KG' ? '0.001' : '1';
+            document.getElementById('prod-stock').step = step;
+            document.getElementById('prod-min').step = step;
+        }
+
+        function updateMarginPreview() {
+            const cost = parseFloat(document.getElementById('prod-cost').value || '0') || 0;
+            const price = parseFloat(document.getElementById('prod-price').value || '0') || 0;
+            const el = document.getElementById('prod-margin-preview');
+
+            if (price <= 0) {
+                el.textContent = '0,0% (R$ 0,00)';
+                el.className = 'text-base font-extrabold text-slate-500 mt-0.5';
+                return;
+            }
+
+            const profit = price - cost;
+            const pct = (profit / price) * 100;
+            el.textContent = `${pct.toFixed(1)}% (${formatBRL(profit)})`;
+            el.className = `text-base font-extrabold mt-0.5 ${profit >= 0 ? 'text-emerald-600' : 'text-red-600'}`;
+        }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const ean = document.getElementById('prod-ean').value.trim();
+            const name = document.getElementById('prod-name').value.trim();
+            const category = document.getElementById('prod-category').value;
+            const unit = document.getElementById('prod-unit').value;
+            const cost = parseFloat(document.getElementById('prod-cost').value) || 0;
+            const price = parseFloat(document.getElementById('prod-price').value) || 0;
+            const stock = parseFloat(document.getElementById('prod-stock').value) || 0;
+            const minStock = parseFloat(document.getElementById('prod-min').value) || 0;
+
+            // Verifica EAN duplicado
+            const duplicate = appData.products.find(p => p.ean === ean && p.id !== id);
+            if (duplicate) {
+                showToast(`Código EAN já utilizado em "${duplicate.name}".`, 'error');
+                return;
+            }
+
+            if (id) {
+                const idx = appData.products.findIndex(p => p.id === id);
+                if (idx >= 0) {
+                    appData.products[idx] = { id, ean, name, category, unit, cost, price, stock, minStock };
+                    showToast('Produto atualizado com sucesso!');
+                }
+            } else {
+                appData.products.unshift({
+                    id: 'p' + Date.now(),
+                    ean, name, category, unit, cost, price, stock, minStock
+                });
+                showToast('Novo produto cadastrado no estoque!');
+            }
+
+            saveData();
+            closeModal('modal-product');
+            refreshAllViews();
+        }
+
+        function openRestockModal(productId) {
+            const p = appData.products.find(x => x.id === productId);
+            if (!p) return;
+            document.getElementById('restock-prod-id').value = p.id;
+            document.getElementById('restock-prod-name').textContent = p.name;
+            document.getElementById('restock-prod-current').textContent = `Estoque atual: ${formatQty(p.stock, p.unit)} • Mínimo recomendado: ${formatQty(p.minStock, p.unit)}`;
+            const input = document.getElementById('restock-qty');
+            input.step = p.unit === 'KG' ? '0.001' : '1';
+            input.value = '';
+            document.getElementById('modal-restock').classList.remove('hidden');
+            setTimeout(() => input.focus(), 80);
+        }
+
+        function addRestockPreset(val) {
+            const input = document.getElementById('restock-qty');
+            const curr = parseFloat(input.value || '0') || 0;
+            input.value = curr + val;
+        }
+
+        function confirmRestock(e) {
+            e.preventDefault();
+            const id = document.getElementById('restock-prod-id').value;
+            const qty = parseFloat(document.getElementById('restock-qty').value);
+            const p = appData.products.find(x => x.id === id);
+            if (!p || isNaN(qty) || qty <= 0) return;
+
+            p.stock = Number((p.stock + qty).toFixed(3));
+            saveData();
+            closeModal('modal-restock');
+            refreshAllViews();
+            showToast(`+${formatQty(qty, p.unit)} adicionado em "${p.name}"!`);
+        }
+
+        function deleteProduct(productId) {
+            const p = appData.products.find(x => x.id === productId);
+            if (!p) return;
+            openConfirmModal(
+                'Excluir Produto',
+                `Deseja realmente remover "${p.name}" do cadastro de estoque?`,
+                () => {
+                    appData.products = appData.products.filter(x => x.id !== productId);
+                    cart = cart.filter(c => c.productId !== productId);
+                    saveData();
+                    refreshAllViews();
+                    showToast('Produto excluído do sistema.', 'info');
+                },
+                'Sim, Excluir'
+            );
+        }
+
+        // ================= 4. GESTÃO DE CAIXA =================
+        function setCashSubtab(sub) {
+            cashSubtab = sub;
+            document.getElementById('csub-vendas').className = sub === 'vendas'
+                ? 'px-4 py-2 rounded-lg bg-white text-slate-800 shadow-sm transition'
+                : 'px-4 py-2 rounded-lg text-slate-600 transition';
+            document.getElementById('csub-movimentos').className = sub === 'movimentos'
+                ? 'px-4 py-2 rounded-lg bg-white text-slate-800 shadow-sm transition'
+                : 'px-4 py-2 rounded-lg text-slate-600 transition';
+
+            document.getElementById('cash-sales-container').classList.toggle('hidden', sub !== 'vendas');
+            document.getElementById('cash-movements-container').classList.toggle('hidden', sub !== 'movimentos');
+        }
+
+        function renderCashView(fin) {
+            const isOpen = appData.cashRegister.isOpen;
+            const iconBox = document.getElementById('caixa-header-icon');
+            const pill = document.getElementById('caixa-status-pill');
+            const info = document.getElementById('caixa-opened-info');
+            const actionsBar = document.getElementById('caixa-actions-bar');
+
+            if (isOpen) {
+                iconBox.className = 'w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<i data-lucide="unlock" class="w-6 h-6"></i>`;
+                pill.className = 'px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+                pill.textContent = 'CAIXA ABERTO';
+                info.textContent = `Aberto em ${formatDateTime(appData.cashRegister.openedAt)} • Troco inicial: ${formatBRL(appData.cashRegister.initialFloat)}`;
+
+                actionsBar.innerHTML = `
+                    <button onclick="openCashActionModal('supply')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="arrow-down-circle" class="w-4 h-4"></i> Suprimento (+ Troco)
+                    </button>
+                    <button onclick="openCashActionModal('withdrawal')" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="arrow-up-circle" class="w-4 h-4"></i> Sangria (Retirada)
+                    </button>
+                    <button onclick="openCashActionModal('close')" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="lock" class="w-4 h-4"></i> Fechar Caixa
+                    </button>
+                `;
+            } else {
+                iconBox.className = 'w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<i data-lucide="lock" class="w-6 h-6"></i>`;
+                pill.className = 'px-3 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+                pill.textContent = 'CAIXA FECHADO';
+                info.textContent = 'O caixa está fechado. Abra um novo turno informando o fundo de troco.';
+
+                actionsBar.innerHTML = `
+                    <button onclick="openCashActionModal('open')" class="bg-vila-600 hover:bg-vila-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="unlock" class="w-4 h-4"></i> Abrir Caixa Agora
+                    </button>
+                `;
+            }
+
+            // Cards de Resumo Financeiro
+            document.getElementById('cash-card-drawer').textContent = formatBRL(fin.drawerBalance);
+            document.getElementById('cash-card-total-sales').textContent = formatBRL(fin.sessionTotalSales);
+            document.getElementById('cash-card-sales-cash').textContent = `Vendas em Dinheiro: ${formatBRL(fin.byMethod['Dinheiro'])}`;
+
+            const cardTotal = fin.byMethod['Cartão de Débito'] + fin.byMethod['Cartão de Crédito'];
+            document.getElementById('cash-card-digital').textContent = formatBRL(fin.byMethod['PIX'] + cardTotal);
+            document.getElementById('cash-card-digital-sub').textContent = `PIX: ${formatBRL(fin.byMethod['PIX'])} • Cartões: ${formatBRL(cardTotal)}`;
+
+            document.getElementById('cash-card-profit').textContent = formatBRL(fin.sessionProfit);
+            document.getElementById('cash-card-movements-sub').textContent = `Supr.: ${formatBRL(fin.supplies)} • Sangrias: ${formatBRL(fin.withdrawals)}`;
+
+            // Tabela de Vendas
+            const salesTbody = document.getElementById('cash-sales-tbody');
+            const reversedSales = [...appData.sales].reverse();
+            if (reversedSales.length === 0) {
+                salesTbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">Nenhuma venda registrada até o momento.</td></tr>`;
+            } else {
+                salesTbody.innerHTML = reversedSales.map(s => {
+                    const isCancelled = s.status === 'cancelled';
+                    const summaryItems = s.items.map(i => `${i.unit === 'KG' ? i.qty.toFixed(2) + 'kg' : i.qty + 'x'} ${i.name}`).join(', ');
+
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition ${isCancelled ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="py-3 px-4">
+                                <div class="font-bold text-slate-800">${s.id}</div>
+                                <div class="text-xs text-slate-400">${formatDateTime(s.timestamp)}</div>
+                            </td>
+                            <td class="py-3 px-4 max-w-xs">
+                                <p class="text-xs text-slate-700 truncate" title="${summaryItems}">${summaryItems}</p>
+                                <span class="text-[11px] text-slate-400">${s.items.length} ${s.items.length === 1 ? 'produto' : 'produtos'}</span>
+                            </td>
+                            <td class="py-3 px-4">
+                                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">${s.paymentMethod}</span>
+                            </td>
+                            <td class="py-3 px-4 text-right font-extrabold ${isCancelled ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                ${formatBRL(s.total)}
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}">
+                                    ${isCancelled ? 'Estornada' : 'Concluída'}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-right">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button onclick="viewSaleReceipt('${s.id}')" title="Ver / Imprimir Cupom" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition">
+                                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cupom
+                                    </button>
+                                    ${!isCancelled ? `
+                                        <button onclick="cancelSale('${s.id}')" title="Estornar venda e devolver itens ao estoque" class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition">
+                                            Estornar
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Tabela de Movimentações da Gaveta
+            const movTbody = document.getElementById('cash-movements-tbody');
+            const reversedMovs = [...appData.movements].reverse();
+            if (reversedMovs.length === 0) {
+                movTbody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-slate-400 text-sm">Nenhuma movimentação registrada.</td></tr>`;
+            } else {
+                const badgeMap = {
+                    open: { label: 'Abertura', cls: 'bg-blue-100 text-blue-800', sign: '+' },
+                    supply: { label: 'Suprimento', cls: 'bg-emerald-100 text-emerald-800', sign: '+' },
+                    sale_cash: { label: 'Venda Dinheiro', cls: 'bg-vila-100 text-vila-800', sign: '+' },
+                    withdrawal: { label: 'Sangria', cls: 'bg-amber-100 text-amber-800', sign: '-' },
+                    refund_cash: { label: 'Estorno Dinheiro', cls: 'bg-red-100 text-red-800', sign: '-' },
+                    close: { label: 'Fechamento', cls: 'bg-slate-200 text-slate-800', sign: '' }
+                };
+
+                movTbody.innerHTML = reversedMovs.map(m => {
+                    const meta = badgeMap[m.type] || { label: m.type, cls: 'bg-slate-100 text-slate-700', sign: '' };
+                    const isNegative = meta.sign === '-';
+                    return `
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-3 px-4 text-xs text-slate-500">${formatDateTime(m.timestamp)}</td>
+                            <td class="py-3 px-4">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${meta.cls}">${meta.label}</span>
+                            </td>
+                            <td class="py-3 px-4 text-slate-700 font-medium text-xs sm:text-sm">${m.description}</td>
+                            <td class="py-3 px-4 text-right font-extrabold ${isNegative ? 'text-red-600' : 'text-emerald-700'}">
+                                ${meta.sign} ${formatBRL(m.amount)}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function openCashActionModal(type) {
+            document.getElementById('cash-action-type').value = type;
+            const title = document.getElementById('cash-modal-title');
+            const summaryBox = document.getElementById('cash-close-summary');
+            const amountWrap = document.getElementById('cash-amount-wrapper');
+            const amountLabel = document.getElementById('cash-amount-label');
+            const amountInput = document.getElementById('cash-action-amount');
+            const reasonWrap = document.getElementById('cash-reason-wrapper');
+            const reasonInput = document.getElementById('cash-action-reason');
+            const submitBtn = document.getElementById('cash-modal-submit-btn');
+
+            summaryBox.classList.add('hidden');
+            amountWrap.classList.remove('hidden');
+            reasonWrap.classList.remove('hidden');
+            amountInput.required = true;
+            reasonInput.required = true;
+            amountInput.value = '';
+            reasonInput.value = '';
+
+            if (type === 'open') {
+                title.textContent = 'Abertura de Caixa';
+                amountLabel.textContent = 'Fundo de Troco Inicial na Gaveta (R$) *';
+                amountInput.value = '150.00';
+                reasonWrap.classList.add('hidden');
+                reasonInput.required = false;
+                submitBtn.textContent = 'Abrir Turno de Caixa';
+                submitBtn.className = 'px-5 py-2.5 rounded-xl bg-vila-600 hover:bg-vila-700 text-white text-sm font-bold shadow-sm';
+            } else if (type === 'supply') {
+                title.textContent = 'Suprimento / Reforço de Caixa';
+                amountLabel.textContent = 'Valor Adicionado na Gaveta (R$) *';
+                reasonInput.placeholder = 'Ex: Reforço de moedas e notas de R$ 2,00';
+                submitBtn.textContent = 'Confirmar Suprimento';
+                submitBtn.className = 'px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm';
+            } else if (type === 'withdrawal') {
+                title.textContent = 'Sangria / Retirada de Caixa';
+                amountLabel.textContent = 'Valor Retirado da Gaveta (R$) *';
+                reasonInput.placeholder = 'Ex: Pagamento fornecedor / Depósito cofre';
+                submitBtn.textContent = 'Confirmar Sangria';
+                submitBtn.className = 'px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm';
+            } else if (type === 'close') {
+                const fin = getFinancialSummary();
+                title.textContent = 'Conferência e Fechamento de Caixa';
+                summaryBox.classList.remove('hidden');
+                summaryBox.innerHTML = `
+                    <div class="font-bold text-slate-800 text-sm pb-1 border-b border-slate-200">Resumo Completo do Turno</div>
+                    <div class="flex justify-between"><span>Fundo de Troco Inicial:</span><span class="font-semibold">${formatBRL(fin.initialFloat)}</span></div>
+                    <div class="flex justify-between text-emerald-700"><span>(+) Vendas em Dinheiro:</span><span class="font-semibold">${formatBRL(fin.byMethod['Dinheiro'])}</span></div>
+                    <div class="flex justify-between text-emerald-700"><span>(+) Suprimentos:</span><span class="font-semibold">${formatBRL(fin.supplies)}</span></div>
+                    <div class="flex justify-between text-red-600"><span>(-) Sangrias / Retiradas:</span><span class="font-semibold">${formatBRL(fin.withdrawals)}</span></div>
+                    <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-extrabold text-vila-800">
+                        <span>Saldo Esperado em Dinheiro:</span><span>${formatBRL(fin.drawerBalance)}</span>
+                    </div>
+                    <div class="pt-2 mt-2 border-t border-dashed border-slate-300 space-y-1 text-slate-600">
+                        <div class="flex justify-between"><span>Recebido via PIX:</span><span class="font-bold">${formatBRL(fin.byMethod['PIX'])}</span></div>
+                        <div class="flex justify-between"><span>Cartão de Débito:</span><span class="font-bold">${formatBRL(fin.byMethod['Cartão de Débito'])}</span></div>
+                        <div class="flex justify-between"><span>Cartão de Crédito:</span><span class="font-bold">${formatBRL(fin.byMethod['Cartão de Crédito'])}</span></div>
+                        <div class="flex justify-between font-bold text-slate-800 pt-1"><span>Total Geral Vendido no Turno:</span><span>${formatBRL(fin.sessionTotalSales)}</span></div>
+                    </div>
+                `;
+                amountWrap.classList.add('hidden');
+                amountInput.required = false;
+                reasonInput.required = false;
+                reasonInput.placeholder = 'Observação opcional do fechamento (Ex: Caixa bateu certinho)';
+                document.getElementById('cash-reason-label').textContent = 'Observações do Fechamento (Opcional)';
+                submitBtn.textContent = 'Encerrar e Fechar Caixa';
+                submitBtn.className = 'px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold shadow-sm';
+            }
+
+            document.getElementById('modal-cash-action').classList.remove('hidden');
+        }
+
+        function submitCashAction(e) {
+            e.preventDefault();
+            const type = document.getElementById('cash-action-type').value;
+            const amount = parseFloat(document.getElementById('cash-action-amount').value || '0') || 0;
+            const reason = document.getElementById('cash-action-reason').value.trim();
+            const fin = getFinancialSummary();
+            const now = new Date().toISOString();
+
+            if (type === 'open') {
+                appData.cashRegister = {
+                    isOpen: true,
+                    openedAt: now,
+                    initialFloat: amount
+                };
+                appData.movements.push({
+                    id: 'M-' + Date.now(),
+                    timestamp: now,
+                    type: 'open',
+                    description: 'Abertura de caixa (Fundo de troco inicial)',
+                    amount
+                });
+                showToast('Caixa aberto! Boas vendas!');
+            } else if (type === 'supply') {
+                if (amount <= 0) {
+                    showToast('Informe um valor válido maior que zero.', 'warning');
+                    return;
+                }
+                appData.movements.push({
+                    id: 'M-' + Date.now(),
+                    timestamp: now,
+                    type: 'supply',
+                    description: reason || 'Suprimento de troco',
+                    amount
+                });
+                showToast(`Suprimento de ${formatBRL(amount)} registrado!`);
+            } else if (type === 'withdrawal') {
+                if (amount <= 0) {
+                    showToast('Informe um valor válido maior que zero.', 'warning');
+                    return;
+                }
+                if (amount > fin.drawerBalance) {
+                    showToast('Valor de sangria maior que o saldo em dinheiro na gaveta!', 'error');
+                    return;
+                }
+                appData.movements.push({
+                    id: 'M-' + Date.now(),
+                    timestamp: now,
+                    type: 'withdrawal',
+                    description: reason || 'Sangria de caixa',
+                    amount
+                });
+                showToast(`Sangria de ${formatBRL(amount)} realizada!`, 'info');
+            } else if (type === 'close') {
+                appData.movements.push({
+                    id: 'M-' + Date.now(),
+                    timestamp: now,
+                    type: 'close',
+                    description: `Fechamento de turno. Saldo final em gaveta: ${formatBRL(fin.drawerBalance)}${reason ? ' • Obs: ' + reason : ''}`,
+                    amount: fin.drawerBalance
+                });
+                appData.cashRegister.isOpen = false;
+                showToast('Caixa fechado e conferido com sucesso!', 'info');
+            }
+
+            saveData();
+            closeModal('modal-cash-action');
+            refreshAllViews();
+        }
+
+        function cancelSale(saleId) {
+            const sale = appData.sales.find(s => s.id === saleId);
+            if (!sale || sale.status === 'cancelled') return;
+
+            openConfirmModal(
+                `Estornar Venda ${sale.id}`,
+                `Confirma o cancelamento desta venda de ${formatBRL(sale.total)}? Todos os itens serão devolvidos automaticamente ao estoque.`,
+                () => {
+                    sale.status = 'cancelled';
+                    // Devolve produtos ao estoque
+                    sale.items.forEach(item => {
+                        const prod = appData.products.find(p => p.id === item.productId);
+                        if (prod) {
+                            prod.stock = Number((prod.stock + item.qty).toFixed(3));
+                        }
+                    });
+
+                    if (sale.paymentMethod === 'Dinheiro') {
+                        appData.movements.push({
+                            id: 'M-' + Date.now(),
+                            timestamp: new Date().toISOString(),
+                            type: 'refund_cash',
+                            description: `Estorno da venda ${sale.id} em Dinheiro`,
+                            amount: sale.total
+                        });
+                    }
+
+                    saveData();
+                    refreshAllViews();
+                    showToast(`Venda ${sale.id} estornada e estoque atualizado.`, 'info');
+                },
+                'Confirmar Estorno'
+            );
+        }
+
+        // ================= BACKUP JSON & RESTAURAÇÃO DEMO =================
+        function exportBackup() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `backup-mercadinho-da-vila-${dateTag}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Arquivo de backup exportado com sucesso!');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported.products || !imported.sales || !imported.cashRegister) {
+                        throw new Error('Formato inválido');
+                    }
+                    appData = imported;
+                    cart = [];
+                    saveData();
+                    refreshAllViews();
+                    showToast('Backup importado e restaurado com sucesso!');
+                } catch (err) {
+                    showToast('Arquivo JSON inválido para o Mercadinho da Vila.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openResetConfirmModal() {
+            openConfirmModal(
+                'Restaurar Dados de Demonstração',
+                'Isso irá substituir os produtos, vendas e movimentações atuais pelos dados iniciais de exemplo do Mercadinho da Vila. Deseja continuar?',
+                () => {
+                    appData = getInitialDemoData();
+                    cart = [];
+                    saveData();
+                    refreshAllViews();
+                    showToast('Dados iniciais de demonstração restaurados!');
+                },
+                'Restaurar Demo'
+            );
+        }
+
+        // ================= INICIALIZAÇÃO =================
+        window.onload = function () {
+            navigateTo('painel');
+        };
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(console.error));
+      }
+    </script>
+</body>
+</html>
