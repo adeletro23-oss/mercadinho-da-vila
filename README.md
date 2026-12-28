@@ -22,3 +22,12 @@ Neste primeiro pacote, o sistema ainda salva os dados no armazenamento local do 
 
 ## Próxima etapa
 Criar o projeto Supabase, executar `supabase-schema.sql`, configurar a chave pública e implementar login + sincronização dos dados com políticas RLS.
+
+
+## Conexão com a nuvem (Supabase)
+- O aplicativo usa a URL do projeto e a chave pública (publishable) do Supabase no navegador. Nunca use a chave `secret` no frontend.
+- Ao abrir, use “Entrar / Criar conta” para criar uma conta com e-mail e senha ou entrar.
+- Se o Supabase exigir confirmação, confirme o e-mail recebido antes de entrar.
+- Na primeira conexão, o aplicativo envia uma cópia dos dados locais para a conta. Se já houver dados na nuvem, ele pergunta qual versão usar.
+- As alterações são salvas localmente e enviadas à nuvem quando há uma sessão autenticada. Faça testes antes de usar em vendas reais e mantenha backups.
+- O endereço de redirecionamento de autenticação deve incluir o endereço publicado do GitHub Pages nas configurações de URL do Supabase, se a confirmação de e-mail estiver ativada.

@@ -1,7 +1,3 @@
-// Modelo de configuração. Não coloque senha nem chave service_role neste arquivo.
-// Na próxima etapa vamos configurar a URL e a chave pública (anon/publishable)
-// diretamente no aplicativo. A chave pública deve ser protegida por RLS no Supabase.
-window.MERCADINHO_SUPABASE = {
-  url: "COLE_AQUI_A_URL_DO_SEU_PROJETO",
-  anonKey: "COLE_AQUI_SUA_CHAVE_PUBLICA"
-};
+// Exemplo informativo. A configuração já está incluída no index.html desta versão.
+const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_SUA_CHAVE_PUBLICA';

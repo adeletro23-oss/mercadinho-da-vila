@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mercadinho-vila-v1';
+const CACHE_NAME = 'mercadinho-vila-v2';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.svg', './icons/icon-512.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
