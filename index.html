@@ -1216,8 +1216,18 @@
                     await saveCloudData();
                 }
             } else {
+                // Contas novas começam vazias: não copiar dados locais de demonstração para a nuvem.
+                appData = {
+                    products: [],
+                    cashRegister: { isOpen: false, openedAt: null, initialFloat: 0 },
+                    sales: [],
+                    movements: [],
+                    nextSaleNumber: 1001
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                refreshAllViews();
                 await saveCloudData();
-                setCloudStatus('Primeira cópia enviada para a nuvem. Seus dados estão sincronizados.', cloudUser.email || 'Conta conectada');
+                setCloudStatus('Conta nova preparada. Cadastre os produtos e abra o caixa para começar.', cloudUser.email || 'Conta conectada');
             }
         }
 
